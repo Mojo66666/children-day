@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎀 六一快乐 · 童年角色测试</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: #FDF8F0;
+  color: #333;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 页面容器 ── */
+.screen {
+  position: absolute; top: 0; left: 0; width: 100%; min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center;
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  padding: 0 24px;
+}
+.screen.hidden { opacity: 0; pointer-events: none; }
+.screen.active { opacity: 1; pointer-events: auto; }
+
+/* ──────── 第一屏：封面 ──────── */
+#cover {
+  justify-content: center;
+  padding-top: 60px;
+  padding-bottom: 40px;
+}
+
+/* 气泡 */
+.bubbles { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.bubble {
+  position: absolute; border-radius: 50%; opacity: 0.12;
+  animation: floatBubble var(--dur) ease-in-out infinite;
+  animation-delay: var(--delay);
+}
+@keyframes floatBubble {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25%  { transform: translate(var(--dx1), var(--dy1)) scale(1.08); }
+  50%  { transform: translate(var(--dx2), var(--dy2)) scale(0.94); }
+  75%  { transform: translate(var(--dx3), var(--dy3)) scale(1.04); }
+}
+
+.cover-content { position: relative; z-index: 1; text-align: center; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+
+.cover-title {
+  font-size: clamp(36px, 8vw, 52px);
+  font-weight: 800;
+  color: #333;
+  line-height: 1.3;
+  margin-bottom: 12px;
+  letter-spacing: 0.02em;
+}
+.cover-subtitle {
+  font-size: clamp(15px, 3.5vw, 18px);
+  font-weight: 300;
+  color: #999;
+  margin-bottom: 60px;
+}
+
+/* 开始按钮 */
+.btn-start {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: #FF8C69; color: #fff;
+  font-size: clamp(17px, 4vw, 20px); font-weight: 600;
+  padding: 16px 48px; border-radius: 50px; border: none; cursor: pointer;
+  letter-spacing: 0.04em;
+  animation: bounceBtn 1.5s ease-in-out infinite;
+  box-shadow: 0 6px 24px rgba(255, 140, 105, 0.35);
+  transition: transform 0.15s;
+}
+.btn-start:active { transform: scale(0.96); }
+@keyframes bounceBtn {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* ──────── 第二屏：答题 ──────── */
+#quiz { justify-content: flex-start; padding-top: 0; padding-bottom: 40px; }
+
+.quiz-progress-wrap { width: 100%; padding: 20px 0 8px; }
+.quiz-progress-steps { display: flex; justify-content: center; gap: 8px; margin-bottom: 6px; }
+.progress-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #e0d8cf;
+  transition: background 0.4s;
+}
+.progress-dot.done, .progress-dot.current { background: #FF8C69; }
+.progress-dot.current { box-shadow: 0 0 0 4px rgba(255,140,105,0.25); }
+
+.quiz-progress-bar { width: 100%; height: 4px; background: #e0d8cf; border-radius: 2px; overflow: hidden; }
+.quiz-progress-fill { height: 100%; background: #FF8C69; border-radius: 2px; transition: width 0.4s ease; }
+
+.quiz-stage { position: relative; width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+
+.question-card {
+  position: absolute; width: 100%; display: flex; flex-direction: column; align-items: center;
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease;
+}
+.question-card.current  { transform: translateX(0); opacity: 1; }
+.question-card.exit-left  { transform: translateX(-120%); opacity: 0; }
+.question-card.enter-right { transform: translateX(120%); opacity: 0; }
+.question-card.pending { transform: translateX(120%); opacity: 0; }
+
+.question-text {
+  font-size: clamp(20px, 5vw, 26px);
+  font-weight: 700;
+  color: #333;
+  text-align: center;
+  margin-bottom: 32px;
+  line-height: 1.5;
+  padding: 0 8px;
+}
+
+.options { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.option-card {
+  width: 100%; background: #fff; border-radius: 16px; padding: 20px 18px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+  cursor: pointer; border: 2px solid transparent;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+  display: flex; align-items: flex-start; gap: 12px;
+}
+.option-card:active { transform: scale(0.97); }
+.option-card.selected {
+  border-color: #FF8C69;
+  box-shadow: 0 4px 20px rgba(255,140,105,0.2);
+  transform: scale(0.97);
+}
+.option-emoji { font-size: 28px; flex-shrink: 0; line-height: 1.2; }
+.option-text { font-size: 15px; font-weight: 400; color: #555; line-height: 1.5; }
+
+/* ──────── 第三屏：结果 ──────── */
+#result { justify-content: center; padding-top: 40px; padding-bottom: 40px; transition: background 0.6s ease; }
+
+/* 过渡层 */
+.transition-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 100; background: #FDF8F0;
+  transition: opacity 0.4s ease;
+}
+.transition-overlay.hidden { opacity: 0; pointer-events: none; }
+.transition-text { font-size: 18px; font-weight: 500; color: #888; margin-bottom: 16px; }
+.transition-dots { display: flex; gap: 6px; }
+.transition-dots span { width: 8px; height: 8px; border-radius: 50%; background: #FF8C69; animation: dotPulse 1.2s ease-in-out infinite; }
+.transition-dots span:nth-child(2) { animation-delay: 0.2s; }
+.transition-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dotPulse {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+.result-content { z-index: 1; text-align: center; display: flex; flex-direction: column; align-items: center; animation: fadeSlideUp 0.6s ease; }
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.result-label { font-size: 14px; font-weight: 300; opacity: 0.8; margin-bottom: 20px; }
+
+.result-img-wrap {
+  width: 200px; height: 200px; border-radius: 50%; overflow: hidden;
+  border: 4px solid rgba(255,255,255,0.8);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+  animation: slideUpImg 0.6s ease, floatImg 3s ease-in-out 0.6s infinite;
+}
+@keyframes slideUpImg {
+  from { opacity: 0; transform: translateY(60px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes floatImg {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.result-img { width: 100%; height: 100%; object-fit: cover; }
+
+.result-name {
+  font-size: clamp(24px, 6vw, 32px); font-weight: 800;
+  margin-top: 20px; margin-bottom: 16px;
+}
+
+.result-tags { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 24px; }
+.result-tag {
+  padding: 6px 18px; border-radius: 50px;
+  background: rgba(255,255,255,0.25);
+  font-size: 13px; font-weight: 400;
+}
+
+.result-blessing {
+  font-size: clamp(14px, 3.5vw, 16px);
+  font-weight: 300; line-height: 1.8;
+  max-width: 300px; margin-bottom: 40px;
+}
+
+.btn-retry {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,0.25); border: 1.5px solid rgba(255,255,255,0.5);
+  color: inherit; font-size: 15px; font-weight: 500;
+  padding: 12px 32px; border-radius: 50px; cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-retry:active { background: rgba(255,255,255,0.4); }
+
+.result-hint {
+  font-size: 12px; opacity: 0.65; margin-top: 14px; font-weight: 300;
+}
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.75); color: #fff; font-size: 14px;
+  padding: 12px 24px; border-radius: 50px; z-index: 200;
+  pointer-events: none; white-space: nowrap;
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 1.7s forwards;
+}
+@keyframes toastIn  { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ 气泡背景 ═══════════ -->
+<div class="bubbles" id="bubbles"></div>
+
+<!-- ═══════════ 第一屏：封面 ═══════════ -->
+<div class="screen active" id="cover">
+  <div class="cover-content">
+    <div class="cover-title">🎀 六一快乐</div>
+    <div class="cover-subtitle">测测你是哪个童年角色？</div>
+    <button class="btn-start" onclick="startQuiz()">开始测试 ✨</button>
+  </div>
+</div>
+
+<!-- ═══════════ 第二屏：答题 ═══════════ -->
+<div class="screen hidden" id="quiz">
+  <div class="quiz-progress-wrap">
+    <div class="quiz-progress-steps" id="progressDots"></div>
+    <div class="quiz-progress-bar"><div class="quiz-progress-fill" id="progressFill" style="width:0%"></div></div>
+  </div>
+  <div class="quiz-stage" id="quizStage"></div>
+</div>
+
+<!-- ═══════════ 过渡层 ═══════════ -->
+<div class="transition-overlay hidden" id="transition">
+  <div class="transition-text">正在寻找你的专属角色…</div>
+  <div class="transition-dots"><span></span><span></span><span></span></div>
+</div>
+
+<!-- ═══════════ 第三屏：结果 ═══════════ -->
+<div class="screen hidden" id="result">
+  <div class="result-content" id="resultContent"></div>
+</div>
+
+<script>
+// ═══════════ 数据 ═══════════
+const questions = [
+  {
+    q: '期末周，你在干嘛？',
+    options: [
+      { emoji: '📚', text: '图书馆占座，笔记整整齐齐，该卷还是得卷', value: 'A' },
+      { emoji: '🛌', text: '寝室躺着，考前一晚临时抱佛脚，照样过', value: 'B' }
+    ]
+  },
+  {
+    q: '朋友发来聚餐邀请，你第一反应？',
+    options: [
+      { emoji: '🍜', text: '冲！吃什么都行，人到就行', value: 'A' },
+      { emoji: '🤔', text: '有点累……但想了想还是去了', value: 'B' }
+    ]
+  },
+  {
+    q: '六一特权你选哪个？',
+    options: [
+      { emoji: '🍦', text: '无限吃零食不长胖', value: 'A' },
+      { emoji: '💤', text: '睡到自然醒没人管', value: 'B' }
+    ]
+  }
+];
+
+const characters = {
+  'AAA': {
+    name: '熊大', img: 'xiongda.png', objPos: 'center top',
+    bg: '#8B5E3C', color: '#fff',
+    tags: ['稳重', '可靠', '保护欲'],
+    blessing: '你不用每次都撑着，但你撑着的样子，真的很了不起。六一快乐。'
+  },
+  'AAB': {
+    name: '熊二', img: 'xionger.png', objPos: 'center top',
+    bg: '#C8956C', color: '#fff',
+    tags: ['天真', '贪吃', '快乐至上'],
+    blessing: '长大了那么多烦恼，但今天只有一个任务——开心。你最擅长这个。'
+  },
+  'ABA': {
+    name: '库洛米', img: 'kuromi.png', objPos: 'center center',
+    bg: '#6C5CE7', color: '#fff',
+    tags: ['外冷内热', '有个性', '反差萌'],
+    blessing: '刀子嘴豆腐心这件事，懂你的人都懂。六一快乐。'
+  },
+  'ABB': {
+    name: '美乐蒂', img: 'melody.png', objPos: 'center center',
+    bg: '#FFB7C5', color: '#fff',
+    tags: ['温柔', '治愈', '细腻'],
+    blessing: '你总是先想到别人，今天换别人心疼你一下。六一快乐。'
+  },
+  'BAA': {
+    name: '哆啦A梦', img: 'doraemon.png', objPos: 'center center',
+    bg: '#4A90D9', color: '#fff',
+    tags: ['陪伴', '温暖', '有求必应'],
+    blessing: '你身边没有任意门，但你自己就是别人的魔法。六一快乐。'
+  },
+  'BAB': {
+    name: '奶龙', img: 'nailong.png', objPos: 'center center',
+    bg: '#F5A623', color: '#fff',
+    tags: ['无忧无虑', '治愈', '蠢萌'],
+    blessing: '不是每件事都需要搞懂，糊里糊涂也能过得很好，你就是证明。'
+  },
+  'BBA': {
+    name: '汤姆', img: 'tom.png', objPos: 'center top',
+    bg: '#74B9FF', color: '#fff',
+    tags: ['爱面子', '不服输', '倒霉蛋'],
+    blessing: '每次都输，每次都没放弃，这已经比大多数人强了。六一快乐。'
+  },
+  'BBB': {
+    name: '杰瑞', img: 'jerry.png', objPos: 'center center',
+    bg: '#FDCB6E', color: '#5D4037',
+    tags: ['机灵', '小个子大智慧', '永远赢'],
+    blessing: '个子不重要，脑子转得快就行。你总有办法的。六一快乐！'
+  }
+};
+
+// ═══════════ 状态 ═══════════
+let currentQuestion = 0;
+let answers = [];
+let isAnimating = false;
+
+// ═══════════ 生成气泡 ═══════════
+function createBubbles() {
+  const container = document.getElementById('bubbles');
+  const bubbleColors = [
+    'rgba(139,94,60,0.3)',   // 熊大棕
+    'rgba(200,149,108,0.25)', // 熊二浅棕
+    'rgba(106,92,231,0.25)',  // 库洛米紫
+    'rgba(255,183,197,0.3)',  // 美乐蒂粉
+    'rgba(74,144,217,0.25)',  // 哆啦蓝
+    'rgba(245,166,35,0.25)',  // 奶龙橙
+    'rgba(116,185,255,0.25)', // 汤姆蓝
+    'rgba(253,203,110,0.25)', // 杰瑞黄
+  ];
+  for (let i = 0; i < 8; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const size = 40 + Math.random() * 80;
+    b.style.width = size + 'px';
+    b.style.height = size + 'px';
+    b.style.left = (Math.random() * 90) + '%';
+    b.style.top = (Math.random() * 90) + '%';
+    b.style.background = bubbleColors[i];
+    b.style.setProperty('--dur', (6 + Math.random() * 6) + 's');
+    b.style.setProperty('--delay', (Math.random() * -10) + 's');
+    b.style.setProperty('--dx1', (Math.random() * 40 - 20) + 'px');
+    b.style.setProperty('--dy1', (Math.random() * 40 - 20) + 'px');
+    b.style.setProperty('--dx2', (Math.random() * 50 - 25) + 'px');
+    b.style.setProperty('--dy2', (Math.random() * 50 - 25) + 'px');
+    b.style.setProperty('--dx3', (Math.random() * 30 - 15) + 'px');
+    b.style.setProperty('--dy3', (Math.random() * 30 - 15) + 'px');
+    container.appendChild(b);
+  }
+}
+
+// ═══════════ 页面切换 ═══════════
+function switchScreen(fromId, toId) {
+  const from = document.getElementById(fromId);
+  const to = document.getElementById(toId);
+  from.classList.add('hidden');
+  from.classList.remove('active');
+  to.classList.remove('hidden');
+  to.classList.add('active');
+}
+
+// ═══════════ 开始测试 ═══════════
+function startQuiz() {
+  currentQuestion = 0;
+  answers = [];
+  isAnimating = false;
+  switchScreen('cover', 'quiz');
+  renderQuiz();
+}
+
+// ═══════════ 渲染答题页 ═══════════
+function renderQuiz() {
+  const stage = document.getElementById('quizStage');
+  const dots = document.getElementById('progressDots');
+  const fill = document.getElementById('progressFill');
+
+  // 进度条
+  dots.innerHTML = '';
+  for (let i = 0; i < questions.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'progress-dot';
+    if (i < currentQuestion) d.classList.add('done');
+    if (i === currentQuestion) d.classList.add('current');
+    dots.appendChild(d);
+  }
+  fill.style.width = (currentQuestion / questions.length * 100) + '%';
+
+  // 渲染所有题目卡片
+  stage.innerHTML = '';
+  questions.forEach((q, idx) => {
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    card.id = 'qcard-' + idx;
+
+    if (idx < currentQuestion) card.classList.add('exit-left');
+    else if (idx === currentQuestion) card.classList.add('current');
+    else card.classList.add('pending');
+
+    card.innerHTML = `
+      <div class="question-text">${q.q}</div>
+      <div class="options">
+        ${q.options.map((opt, oi) => `
+          <div class="option-card" data-q="${idx}" data-val="${opt.value}" onclick="selectAnswer(this, '${opt.value}', ${idx})">
+            <span class="option-emoji">${opt.emoji}</span>
+            <span class="option-text">${opt.text}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    stage.appendChild(card);
+  });
+}
+
+// ═══════════ 选择答案 ═══════════
+function selectAnswer(el, value, qIdx) {
+  if (isAnimating || qIdx !== currentQuestion) return;
+  isAnimating = true;
+
+  // 选中动效
+  const allCards = el.parentElement.querySelectorAll('.option-card');
+  allCards.forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+
+  answers.push(value);
+
+  // 延迟后切题
+  setTimeout(() => {
+    currentQuestion++;
+    if (currentQuestion >= questions.length) {
+      showTransition();
+    } else {
+      // 当前题左滑出，下一题滑入
+      const oldCard = document.getElementById('qcard-' + (currentQuestion - 1));
+      const newCard = document.getElementById('qcard-' + currentQuestion);
+      if (oldCard) {
+        oldCard.classList.remove('current');
+        oldCard.classList.add('exit-left');
+      }
+      if (newCard) {
+        newCard.classList.remove('pending');
+        newCard.classList.add('current');
+      }
+      updateProgress();
+      isAnimating = false;
+    }
+  }, 300);
+}
+
+function updateProgress() {
+  const dots = document.getElementById('progressDots').children;
+  for (let i = 0; i < dots.length; i++) {
+    dots[i].classList.remove('done', 'current');
+    if (i < currentQuestion) dots[i].classList.add('done');
+    if (i === currentQuestion) dots[i].classList.add('current');
+  }
+  document.getElementById('progressFill').style.width = (currentQuestion / questions.length * 100) + '%';
+}
+
+// ═══════════ 过渡 & 结果 ═══════════
+function showTransition() {
+  switchScreen('quiz', 'quiz'); // 隐藏quiz
+  document.getElementById('quiz').classList.add('hidden');
+  document.getElementById('quiz').classList.remove('active');
+
+  const overlay = document.getElementById('transition');
+  overlay.classList.remove('hidden');
+
+  setTimeout(() => {
+    overlay.classList.add('hidden');
+    showResult();
+  }, 1500);
+}
+
+function showResult() {
+  const key = answers.join('');
+  const char = characters[key];
+  const resultScreen = document.getElementById('result');
+  const content = document.getElementById('resultContent');
+
+  // 设置背景色和文字颜色
+  resultScreen.style.background = char.bg;
+  resultScreen.style.color = char.color;
+  resultScreen.classList.remove('hidden');
+  resultScreen.classList.add('active');
+
+  content.innerHTML = `
+    <div class="result-label">你的专属童年角色是</div>
+    <div class="result-img-wrap">
+      <img class="result-img" src="${char.img}" style="object-position:${char.objPos}" alt="${char.name}" onerror="this.style.display='none';this.parentElement.style.background='rgba(255,255,255,0.2)';this.parentElement.innerHTML+='<span style=font-size:48px>🎈</span>'">
+    </div>
+    <div class="result-name">${char.name}</div>
+    <div class="result-tags">
+      ${char.tags.map(t => `<span class="result-tag">${t}</span>`).join('')}
+    </div>
+    <div class="result-blessing">${char.blessing}</div>
+    <button class="btn-retry" onclick="retry()">🔄 再测一次</button>
+    <button class="btn-retry" style="margin-top:10px" onclick="shareLink()">🔗 分享给朋友</button>
+    <div class="result-hint">把结果截图发给朋友，看看你们是哪对搭档 👀</div>
+  `;
+
+  // 滚动到顶部
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function shareLink() {
+  const url = 'https://Mojo66666.github.io/children-day';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => showToast());
+  } else {
+    // fallback for WeChat / older browsers
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast();
+  }
+}
+
+function showToast() {
+  // remove existing toast
+  const old = document.querySelector('.toast');
+  if (old) old.remove();
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = '链接已复制，快发给朋友吧 🎉';
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2000);
+}
+
+function retry() {
+  const resultScreen = document.getElementById('result');
+  resultScreen.classList.add('hidden');
+  resultScreen.classList.remove('active');
+  resultScreen.style.background = '';
+  resultScreen.style.color = '';
+
+  currentQuestion = 0;
+  answers = [];
+  isAnimating = false;
+
+  const cover = document.getElementById('cover');
+  cover.classList.remove('hidden');
+  cover.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ═══════════ 启动 ═══════════
+createBubbles();
+</script>
+
+</body>
+</html>
